@@ -439,7 +439,7 @@ TEST_F(CnnUtilsTest,applyGradientsTypicalCase){
     }
 }
 
-TEST_F(CnnUtilsTest,variableSizedConvolution3x3SimpleNoPad){
+TEST_F(CnnUtilsTest,variableSizedConvolution3x3SimpleStride1NoPad){
     Tensor image({3,4,4});
     image.slice({0}) = {1,1,1,1,
                         1,1,1,1,
@@ -481,7 +481,9 @@ TEST_F(CnnUtilsTest,variableSizedConvolution3x3SimpleNoPad){
     }
 }
 
-TEST_F(CnnUtilsTest,variableSizedConvolution3x3NoPad){
+//3x3 is treated specially
+//x stride 1 on 3x3 is also treated differently
+TEST_F(CnnUtilsTest,variableSizedConvolution3x3Stride1NoPad){
     Tensor image({3,4,4});
     image.slice({0}) = {1,1,1,1,
                         1,1,1,1,
@@ -510,6 +512,7 @@ TEST_F(CnnUtilsTest,variableSizedConvolution3x3NoPad){
     
     std::vector<int> correctDimens = {2,2};
     Tensor correctRes(correctDimens);
+    //Computed by hand
     correctRes = {-0.02,-0.02,-0.07,16};
 
 
@@ -526,17 +529,113 @@ TEST_F(CnnUtilsTest,variableSizedConvolution3x3NoPad){
 
 
 TEST_F(CnnUtilsTest,variableSizedConvolution5x5Stride2NoPad){
+    Tensor image({3,8,8});
+    for(int i=0;i<3*8*8;i++){
+        *image[i] = 2*(3*8*8 - i);
+    }
+    Tensor kernel({3,5,5});
+    for(int i=0;i<3*5*5;i++){
+        *kernel[i] = 3.14f*(i+2);
+    }
 
+    Tensor res = CnnUtils::convolution(image,kernel,2,2,false);
+    
+    std::vector<int> correctDimens = {2,2};
+    Tensor correctRes(correctDimens);
+    //Computed with Haskell
+    //pixel tlNum =  (*) (2*3.14) $ sum $ (uncurry (*)) <$> zip [2..76] (concat [[tlNum-8*r-64*c,tlNum-8*r-64*c-1..tlNum-8*r-64*c-4] | c<-[0..2],r <- [0..4]])
+    //pixel <$> [192,190,176,174] = [1479568.0,1442830.0,1185664.0,1148926.0]
+    correctRes = {1479568,1442830,1185664,1148926};
+
+
+    std::vector<int> resDimens = res.getDimens();
+    ASSERT_EQ(resDimens.size(),correctDimens.size());
+    for(int i=0;i<resDimens.size();i++){
+        ASSERT_EQ(resDimens[i],correctDimens[i]);
+    }
+    for(int i=0;i<res.getTotalSize();i++){
+        ASSERT_FLOAT_EQ(*res[i],*correctRes[i]);
+    }
 }
 
-//3x3 is treated specially
-//x stride 1 on 3x3 is also treated differently
-TEST_F(CnnUtilsTest,variableSizedConvolution3x3Stride1NoPad){
+TEST_F(CnnUtilsTest,variableSizedConvolution5x5Stride2Pad){
+    Tensor image({3,4,4});
+    for(int i=0;i<3*4*4;i++){
+        *image[i] = 2*(3*4*4 - i);
+    }
+    Tensor kernel({3,5,5});
+    for(int i=0;i<3*5*5;i++){
+        *kernel[i] = 3.14f*(i+2);
+    }
 
+    Tensor res = CnnUtils::convolution(image,kernel,2,2,true);
+    
+    std::vector<int> correctDimens = {2,2};
+    Tensor correctRes(correctDimens);
+    //Computed by Haskell
+    //correctRes[0][0] = (*) (2*3.14) $ sum $ (uncurry (*)) <$> zip (concat [[14+25*c+5*r..14+25*c+5*r+2]|c<-[0..2],r<-[0..2]]) (concat [[48-16*c-4*r,48-16*c-4*r-1,48-16*c-4*r-2]|c<-[0..2],r<-[0..2]])
+    // = 158425.56
+    //correctRes[0][1] = (*) (2*3.14) $ sum $ (uncurry (*)) <$> zip (concat [[12+25*c+5*r..12+25*c+5*r+3]|c<-[0..2],r<-[0..2]]) (concat [[48-16*c-4*r,48-16*c-4*r-1..48-16*c-4*r-3]|c<-[0..2],r<-[0..2]])
+    // = 197028.72
+    //correctRes[1][0] = (*) (2*3.14) $ sum $ (uncurry (*)) <$> zip (concat [[4+25*c+5*r..4+25*c+5*r+2]|c<-[0..2],r<-[0..3]]) (concat [[48-16*c-4*r,48-16*c-4*r-1..48-16*c-4*r-2]|c<-[0..2],r<-[0..3]])
+    // = 145859.28
+    //correctRes[1][0] = (*) (2*3.14) $ sum $ (uncurry (*)) <$> zip (concat [[2+25*c+5*r..2+25*c+5*r+3]|c<-[0..2],r<-[0..3]]) (concat [[48-16*c-4*r,48-16*c-4*r-1..48-16*c-4*r-3]|c<-[0..2],r<-[0..3]])
+    // = 177573.28
+
+
+    correctRes = {158425.56f,197028.72f,145859.28f,177573.28f};
+
+
+    std::vector<int> resDimens = res.getDimens();
+    ASSERT_EQ(resDimens.size(),correctDimens.size());
+    for(int i=0;i<resDimens.size();i++){
+        ASSERT_EQ(resDimens[i],correctDimens[i]);
+    }
+    for(int i=0;i<res.getTotalSize();i++){
+        ASSERT_FLOAT_EQ(*res[i],*correctRes[i]);
+    }
 }
 
-TEST_F(CnnUtilsTest,variableSizedConvolution3x3Stride2NoPad){
+TEST_F(CnnUtilsTest,variableSizedConvolution3x3Stride2Pad){
+    Tensor image({3,3,3});
+    image.slice({0}) = {1,2,1,
+                       -1,5,7,
+                        3,0,1}; 
+    image.slice({1}) = {1,3,3,
+                        4,4,-1,
+                        1,1,1};
+    image.slice({2}) = {-2,-1,-1,
+                       -1,-2,-2,
+                        -3,-4,-5};
+    Tensor kernel({3,3,3});
+    kernel.slice({0}) = {1,2,3,
+                         4,5,6,
+                         7,8,9};
+    kernel.slice({1}) = {1,0,1,
+                         0,1,0,
+                         1,0,0};
+    kernel.slice({2}) = {-1,-2,-3,
+                         -3,-2,-1,
+                         0,1,1};
+    
 
+    Tensor res = CnnUtils::convolution(image,kernel,2,2,true);
+    
+    std::vector<int> correctDimens = {2,2};
+    Tensor correctRes(correctDimens);
+    //Computed by hand
+
+
+    correctRes = {57,114,51,57};
+
+    std::vector<int> resDimens = res.getDimens();
+    ASSERT_EQ(resDimens.size(),correctDimens.size());
+    for(int i=0;i<resDimens.size();i++){
+        ASSERT_EQ(resDimens[i],correctDimens[i]);
+    }
+    for(int i=0;i<res.getTotalSize();i++){
+        ASSERT_FLOAT_EQ(*res[i],*correctRes[i]);
+    }
 }
 
 //Anything with width >= 8 is treated specially

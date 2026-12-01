@@ -2296,3 +2296,10 @@ More unit testing required
 
 02/07/26
 floorMod was actually incorrect but I don't think this affected anything as otherwise asan would've picked it up?
+
+06/07/26
+Fixed serious error in the 3x3 stride 1 convolution. On the convolution tail loop the pointer was always to the first row regardless of how far down the kernel was on the input
+Might have an actual impact on accuracy
+
+08/07/26
+The bug was also in the stride != 1 branch
