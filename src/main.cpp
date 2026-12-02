@@ -45,7 +45,7 @@ static void test(CNN *n, Dataset *d, int numTest,bool testOnTrainingData,bool ou
 int main(int argc,char **argv){
     //("train"|"test") 
     //"train" ->       {numBatches} (rs=(true|false))? (bs={batchSize})? (lr={LR})?
-    //"test"  ->       {numTestImages} (lr={LR})? (ds=(test|train))? (out=(true|false))?
+    //"test"  ->       {numTestImages} (ds=(test|train))? (out=(true|false))?
     //out => output every single test result
     Dataset *d = new Dataset(datasetDirPath,0.8f);
     CNN *cnn = nullptr;
@@ -180,12 +180,6 @@ int main(int argc,char **argv){
             if(splitRes.size()!=2){
                 throw std::invalid_argument("Optional arguments must be in the format {parameter}={value}");
             }
-            if(toLower(splitRes[0])=="lr"){
-                LR = stof(splitRes[1]);
-                if(LR<=0.0f){
-                    throw std::invalid_argument("Parameter \"lr\" (learning rate) must be a positive float");
-                }
-            }
             else if(toLower(splitRes[0])=="ds"){
                 if(toLower(splitRes[1])=="train"){
                     testOnTrainingData = true;
@@ -213,7 +207,7 @@ int main(int argc,char **argv){
             }
         }
         cnn = new CNN(
-            LR,d,false,0.0,
+            0.0f,d,false,0.0,
             numNeurons,mapDimens,kernelSizes,strides,padding
         );
         test(cnn,d,numTestImages,testOnTrainingData,outputIndividuals);

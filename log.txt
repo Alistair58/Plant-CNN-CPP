@@ -2303,3 +2303,6 @@ Might have an actual impact on accuracy
 
 08/07/26
 The bug was also in the stride != 1 branch
+
+01/12/26
+Adding cache profiling
